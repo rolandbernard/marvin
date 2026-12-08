@@ -11,7 +11,7 @@ import { time, TimeUnit } from 'common/time';
 import { moduleConfig } from 'main/config';
 import { module } from 'main/modules';
 
-const API_ROOT = 'https://api.exchangerate.host';
+const API_ROOT = 'https://allratestoday.com/api/compat/exchangerate-host';
 
 const CURRENCY_SYMBOLS = [
     'AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS',
@@ -84,7 +84,9 @@ export class CurrencyConverterModule implements Module<SimpleResult> {
             this.last_rate = Date.now();
             const response = await fetch(`${API_ROOT}/latest`);
             const json: any = await response.json();
-            this.rates = json.rates;
+            if (json.rates) {
+                this.rates = { ...json.rates, [json.base]: 1 };
+            }
         }
     }
 
@@ -106,7 +108,7 @@ export class CurrencyConverterModule implements Module<SimpleResult> {
 
     async itemForQuery(query: Query, text: string, raw?: string): Promise<SimpleResult | undefined> {
         const { value, from, to } = this.parseQuery(text);
-        if (value !== undefined && from && to) {
+        if (value !== undefined && from && to && this.rates?.[from] && this.rates?.[to]) {
             const round = Math.pow(10, this.config.round_to);
             const result = Math.round(value / this.rates![from] * this.rates![to] * round) / round;
             return {
